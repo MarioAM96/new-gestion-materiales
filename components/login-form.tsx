@@ -34,10 +34,11 @@ export default function LoginForm() {
 		setLoading(true);
 		try {
 			const res = await login(email, password);
-			if ((res as any).token) {
+			if ((res as any).ok) {
+				if (typeof window !== 'undefined') window.dispatchEvent(new Event('authChanged'));
 				router.push('/docs');
 			} else {
-				setError('Credenciales incorrectas.');
+				setError((res as any).message || 'Credenciales incorrectas.');
 			}
 		} catch (err: any) {
 			setError(err?.message || 'Error en el login');
@@ -57,7 +58,7 @@ export default function LoginForm() {
 				onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
 				required
 				classNames={{ inputWrapper: 'mb-3', input: 'w-full' }}
-				//type="email"
+			//type="email"
 			/>
 
 			<Input

@@ -10,37 +10,53 @@ export type LoginResponse = {
 	[key: string]: any;
 };
 
-export async function login(email: string, password: string, opts?: { save?: boolean }): Promise<LoginResponse> {
-	const res = await apiFetch('/get-user/1UliJqH6oNuZEk6l72r7alxHe5QOyYGS6ZzS8NtyfYP4/materiales-fibramax-65bb0c225f90.json', {
+export async function login(email: string, password: string): Promise<LoginResponse> {
+	// Call internal API route which sets an HttpOnly cookie on success
+	const res = await fetch('/api/auth/login', {
 		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ email, password }),
 	});
-    
-	if (res && (res as any).token && opts?.save !== false) {
-		if (typeof window !== 'undefined') {
-			try {
-				localStorage.setItem('token', (res as any).token);
-				localStorage.setItem('username', (res as any).username || (res as any).usernaame || '');
-				localStorage.setItem('rol', (res as any).rol || '');
-			} catch (e) {
-				// ignore
-			}
-		}
-	}
 
-	return res as LoginResponse;
+	const data = await res.json();
+	if (!res.ok) throw new Error(data?.message || 'Login failed');
+	return data as LoginResponse;
 }
 
 export function setToken(token: string) {
+	// Deprecated when using HttpOnly cookies; kept for backward compatibility
 	if (typeof window !== 'undefined') localStorage.setItem('token', token);
 }
 
 export function getToken(): string | null {
 	if (typeof window === 'undefined') return null;
-	return localStorage.getItem('token');
+	try {
+		return localStorage.getItem('token');
+	} catch (e) {
+		return null;
+	}
 }
 
-export function logout() {
+export async function isAuthenticated(): Promise<boolean> {
+	if (typeof window === 'undefined') return false;
+	try {
+		const res = await fetch('/api/auth/session');
+		if (!res.ok) return false;
+		const data = await res.json();
+		return Boolean(data?.authenticated);
+	} catch (e) {
+		return false;
+	}
+}
+
+export async function logout() {
+	// Call server to clear HttpOnly cookie
+	try {
+		await fetch('/api/auth/logout', { method: 'POST' });
+	} catch (e) {
+		// ignore
+	}
+	// Clear any client-side leftovers
 	if (typeof window !== 'undefined') {
 		try {
 			localStorage.removeItem('token');

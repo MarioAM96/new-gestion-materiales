@@ -3,7 +3,7 @@
 import React from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { Button } from "@heroui/button";
-import { logout, getToken } from "@/services/auth";
+import { logout, isAuthenticated } from "@/services/auth";
 
 export default function LogoutButton() {
   const router = useRouter();
@@ -13,9 +13,9 @@ export default function LogoutButton() {
   const handleLogout = async () => {
     setLoading(true);
     try {
-      logout();
-      router.push('/login');
+      await logout();
       setIsLoggedIn(false);
+      router.push('/login');
     } finally {
       setLoading(false);
     }
@@ -25,11 +25,18 @@ export default function LogoutButton() {
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
-    const check = () => setIsLoggedIn(Boolean(getToken()));
+    let mounted = true;
+    const check = async () => {
+      const ok = await isAuthenticated();
+      if (mounted) setIsLoggedIn(ok);
+    };
     check();
     const onStorage = () => check();
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    return () => {
+      mounted = false;
+      window.removeEventListener('storage', onStorage);
+    };
   }, [pathname]);
 
   if (!isLoggedIn) return null;
